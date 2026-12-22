@@ -7,15 +7,21 @@ CITY_CENTRES = {
     "Pune":      (18.51159, 73.87447),
 }
 
+CITY_ALIASES = {"bangalore": "Bengaluru", "bengaluru": "Bengaluru", "bombay": "Mumbai",
+                "madras": "Chennai", "new delhi": "Delhi"}
+
+DIETS = {"veg", "jain", "eggetarian", "nonveg"}
+
 VALID_ALLERGENS = {"dairy", "gluten", "soy", "peanut", "tree_nut", "egg", "shellfish"}
 
-# what users might say -> the dataset's allergen names
+# what people say -> the dataset's allergen names
 ALLERGEN_ALIASES = {
     "peanuts": {"peanut"}, "groundnut": {"peanut"}, "groundnuts": {"peanut"},
     "tree nut": {"tree_nut"}, "tree nuts": {"tree_nut"}, "treenut": {"tree_nut"},
-    "nuts": {"peanut", "tree_nut"},            # vague, so block both
-    "milk": {"dairy"}, "lactose": {"dairy"}, "cheese": {"dairy"},
+    "treenuts": {"tree_nut"}, "tree_nuts": {"tree_nut"},
+    "nuts": {"peanut", "tree_nut"},          # vague, so block both
+    "milk": {"dairy"}, "lactose": {"dairy"}, "cheese": {"dairy"}, "paneer": {"dairy"},
     "eggs": {"egg"}, "wheat": {"gluten"},
     "prawn": {"shellfish"}, "prawns": {"shellfish"}, "seafood": {"shellfish"},
-    "soya": {"soy"},
+    "shrimp": {"shellfish"}, "soya": {"soy"}, "soybean": {"soy"},
 }
