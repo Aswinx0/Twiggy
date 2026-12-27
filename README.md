@@ -259,3 +259,6 @@ ordered and the user was asked what to do. This does not prove the Rs 2000 rule;
 - When a dish the user named does not exist, Genie sometimes asks (intent #29) and sometimes substitutes another dish and says
   so in the preview (intent #15). Next fix: never substitute without asking.
 - Not built: group orders, voice, Hinglish handling beyond "haan"/"kar do" confirmations, long-term preference memory.
+
+## Live preivew
+https://twiggy-genie-mged.onrender.com/ui/
