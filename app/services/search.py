@@ -15,8 +15,9 @@ FROM dishes d JOIN restaurants r ON r.id = d.restaurant_id
 """
 
 STOP = {"food", "dish", "dishes", "something", "some", "a", "an", "the", "for", "me", "i", "want", "please",
-        "get", "order", "and", "with", "under", "in", "of", "to", "nice", "good", "meal", "lunch", "dinner"}
-
+        "get", "order", "and", "with", "under", "in", "of", "to", "nice", "good", "meal", "lunch", "dinner",
+        "jain", "vegetarian", "nonveg", "light", "healthy", "tasty", "yummy", "spicy", "cheap", "quick",
+        "fast", "hot"}
 
 def f(x):
     return float(x) if isinstance(x, Decimal) else x
