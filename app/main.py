@@ -1,12 +1,14 @@
-import asyncio, contextlib, json, secrets
+import asyncio, contextlib, json, os, secrets
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Query
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.responses import JSONResponse as StarletteJSON
 
 import seed
+from genie.agent import Session, run_turn
 from . import db
 from .auth import current_user_id, hash_password, issue_token, user_id_from_token, verify_password
 from .mcp_server import mcp
@@ -229,9 +231,63 @@ async def api_events(oid: str, user=Depends(auth_user)):
     return StreamingResponse(gen(), media_type="text/event-stream")
 
 
+# ---------------- Genie chat (streams Server-Sent Events) ----------------
+SESSIONS: dict[str, Session] = {}          # in memory: run ONE server process (see README)
+LOCKS: dict[str, asyncio.Lock] = {}
+
+
+def _root_cause(e: BaseException) -> BaseException:
+    """The MCP client wraps errors in ExceptionGroups; show the real one (e.g. 'invalid API key')."""
+    while getattr(e, "exceptions", None):
+        e = e.exceptions[0]
+    return e
+
+
+class ChatBody(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+
+
+@app.post("/api/chat")
+async def chat(b: ChatBody, authorization: str = Header(default=""), user=Depends(auth_user)):
+    token = authorization[7:].strip()
+    profile = users_svc.public_profile(user)
+    sess = SESSIONS.get(user["id"])
+    if sess is None:
+        sess = SESSIONS[user["id"]] = Session(profile=profile)
+    else:
+        sess.profile = profile                # profile edits apply immediately
+    lock = LOCKS.setdefault(user["id"], asyncio.Lock())
+
+    async def gen():
+        async with lock:                      # one turn at a time per user
+            try:
+                async for ev in run_turn(token, sess, b.message):
+                    yield f"data: {json.dumps(ev, default=str)}\n\n"
+            except BaseException as e:        # never leave the browser hanging
+                if isinstance(e, asyncio.CancelledError):
+                    raise
+                r = _root_cause(e)
+                yield f"data: {json.dumps({'type': 'error', 'message': f'{type(r).__name__}: {r}'})}\n\n"
+    return StreamingResponse(gen(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@app.post("/api/chat/reset")
+async def chat_reset(user=Depends(auth_user)):
+    SESSIONS.pop(user["id"], None)
+    return {"ok": True}
+
+
 @app.get("/health")
 async def health():
     return {"ok": True}
 
 
+@app.get("/", include_in_schema=False)
+async def home():
+    return RedirectResponse("/ui/")
+
+
+app.mount("/ui", StaticFiles(directory=os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static"),
+                             html=True), name="ui")
 app.mount("/", mcp_app)            # serves POST /mcp. Keep this LAST so it doesn't shadow routes above.
