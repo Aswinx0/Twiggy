@@ -44,6 +44,10 @@
   #confirmBar { display:flex; gap:8px; padding:0 16px 8px; }
   form#chatForm { display:flex; gap:8px; padding:12px 16px; border-top:1px solid var(--line); }
   form#chatForm input { flex:1; }
+    #micBtn.rec { background:#ffe3e3; border-color:var(--bad); animation:pulse 1s infinite; }
+  @keyframes pulse { 50% { opacity:.55; } }
+  #voiceBar { display:flex; gap:12px; align-items:center; padding:4px 2px 0; font-size:13px; color:var(--mute); }
+  #voiceBar select { font-size:13px; }
   .side { overflow:auto; padding:14px 16px; gap:10px; }
   .side h3 { margin:0 0 8px; font-size:15px; }
   .line { display:flex; justify-content:space-between; gap:8px; padding:5px 0; border-bottom:1px dashed var(--line); font-size:14px; }
@@ -99,7 +103,8 @@
       <button class="btn" id="noBtn">Change something</button>
     </div>
     <div id="quick"></div>
-    <form id="chatForm"><input id="msg" placeholder="e.g. order something spicy under ₹300 that arrives in 30 minutes" autocomplete="off"><button class="btn primary" id="sendBtn">Send</button></form>
+    <form id="chatForm"><input id="msg" placeholder="e.g. order something spicy under ₹300 that arrives in 30 minutes" autocomplete="off"><button type="button" class="btn" id="micBtn" title="Speak">🎤</button><button class="btn primary" id="sendBtn">Send</button></form>
+    <div id="voiceBar"><label><input type="checkbox" id="ttsOn"> 🔊 Read replies aloud</label><select id="voiceLang"><option value="en-IN">English</option><option value="hi-IN">हिन्दी / Hinglish</option></select></div>
   </div>
   <div class="panel side">
     <div><h3>🛒 Your cart</h3><div id="cart" class="empty">Empty</div></div>
@@ -179,6 +184,7 @@ function summarize(name, r) {
 }
 async function send(text) {
   text = (text ?? $("msg").value).trim(); if (!text || busy) return;
+    if ("speechSynthesis" in window) speechSynthesis.cancel();
   busy = true; $("sendBtn").disabled = true; $("msg").value = ""; $("confirmBar").classList.add("hidden");
   addMsg("user", esc(text));
   let bot = null, botText = "", pending = {};
@@ -197,6 +203,7 @@ async function send(text) {
     }
   } catch (err) { addMsg("bot err", esc(err.message)); }
   busy = false; $("sendBtn").disabled = false; $("msg").focus(); refreshCart();
+    if (botText) speak(botText);
 
   function handle(ev) {
     if (ev.type === "text") { if (!bot) bot = addMsg("bot", ""); botText += ev.delta; bot.innerHTML = fmt(botText); scroll(); }
@@ -216,6 +223,37 @@ async function send(text) {
 $("chatForm").onsubmit = (e) => { e.preventDefault(); send(); };
 $("yesBtn").onclick = () => send("yes");
 $("noBtn").onclick = () => { $("confirmBar").classList.add("hidden"); $("msg").focus(); };
+
+/* ---------- voice: browser speech recognition + speech synthesis (no server changes) ---------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false, voiceSend = false, micUsed = false;
+function speak(text) {
+  if (!$("ttsOn").checked || !("speechSynthesis" in window)) return;
+  const clean = text.replace(/[*#_`]/g, "").replace(/₹\s?(\d+)/g, "$1 rupees").replace(/\bRs\.?\s?(\d+)/gi, "$1 rupees")
+                    .replace(/\s+/g, " ").trim();
+  if (!clean) return;
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(clean); u.lang = $("voiceLang").value; u.rate = 1.05;
+  speechSynthesis.speak(u);
+}
+function toggleMic() {
+  if (!SR) { addMsg("bot err", "Voice input needs Chrome or Edge (and a microphone)."); return; }
+  if (listening) { rec.stop(); return; }
+  if ("speechSynthesis" in window) speechSynthesis.cancel();          // stop talking as soon as the user speaks
+  if (!micUsed) { micUsed = true; $("ttsOn").checked = true; }        // a voice chat should talk back
+  rec = new SR(); rec.lang = $("voiceLang").value; rec.interimResults = true; rec.maxAlternatives = 1;
+  rec.onstart = () => { listening = true; $("micBtn").classList.add("rec"); };
+  rec.onresult = (e) => {
+    let t = ""; for (const r of e.results) t += r[0].transcript;
+    $("msg").value = t;                                              // show what was heard
+    if (e.results[e.results.length - 1].isFinal) voiceSend = true;
+  };
+  rec.onend = () => { listening = false; $("micBtn").classList.remove("rec"); if (voiceSend) { voiceSend = false; send(); } };
+  rec.onerror = (e) => { listening = false; $("micBtn").classList.remove("rec");
+    if (e.error !== "no-speech" && e.error !== "aborted") addMsg("bot err", "Mic error: " + esc(e.error)); };
+  rec.start();
+}
+$("micBtn").onclick = toggleMic;
 
 /* ---------- cart panel ---------- */
 async function refreshCart() { try { renderCart(await api("/api/cart")); } catch (e) {} }

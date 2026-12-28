@@ -46,9 +46,11 @@ YES = re.compile(r"^\s*(yes|y|yep|yeah|yup|sure|ok|okay|confirm|confirmed|go ahe
                  r"order it|haan|han|ha|kar do)\b", re.I)
 
 
-def is_affirmative(text: str) -> bool:
-    return bool(YES.match(text)) and len(text.split()) <= 6
+YES_HI = re.compile(r"^\s*(हाँ|हां|हा|जी हाँ|जी हां|जी|ठीक है|कर दो|कर दीजिए|ऑर्डर कर दो)(\s|$|[.!।])")
 
+
+def is_affirmative(text: str) -> bool:
+    return (bool(YES.match(text)) or bool(YES_HI.match(text))) and len(text.split()) <= 6
 
 _KEEP = {"type", "description", "properties", "required", "items", "enum"}
 

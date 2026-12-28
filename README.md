@@ -6,7 +6,7 @@ Order food by chatting. This repo has three parts that share one Postgres databa
 2. **Twiggy MCP server** at `/mcp`: remote Streamable HTTP, one bearer token per user, 8 typed tools.
 3. **Genie**: a web chat agent that streams its reply, shows a tool trace and a live cart, and uses the same MCP tools as any outside client (Claude Desktop, Cursor, MCP Inspector).
 
-Live demo: https://YOUR-APP.onrender.com  (chat: `/ui`, MCP: `/mcp`, REST docs: `/docs`)
+Live demo: https://twiggy-genie-mged.onrender.com/ui/ (chat: `/ui`, MCP: `/mcp`, REST docs: `/docs`)
 
 Design notes: see [ARCHITECTURE.md](ARCHITECTURE.md).
 
@@ -43,7 +43,7 @@ A normal order, step by step:
    Totals above Rs 2000, or above the user's budget, also need an explicit acknowledgement flag.
 10. **Tracking**: the order moves PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED. The page follows it live over SSE
     (`/api/orders/{id}/events`). `cancel_order` works while the order is PLACED or ACCEPTED.
-    
+
 ### Preference memory (G2)
 Genie remembers each user's most-ordered dishes from past (non-cancelled) orders. "My usual" re-orders the top one, and a
 vague message like "I'm hungry" gets the offer "Your usual, X from Y?". The server still checks safety and availability.
@@ -264,5 +264,6 @@ ordered and the user was asked what to do. This does not prove the Rs 2000 rule;
 - When a dish the user named does not exist, Genie sometimes asks (intent #29) and sometimes substitutes another dish and says
   so in the preview (intent #15). Next fix: never substitute without asking.
 - Not built: group orders, voice, Hinglish handling beyond "haan"/"kar do" confirmations.
+
 ## Live preivew
 https://twiggy-genie-mged.onrender.com/ui/
