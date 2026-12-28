@@ -37,6 +37,11 @@ RULES
 9. When the user replies yes and you call place_order: if your preview told them the total exceeds their budget, pass acknowledge_over_budget=true; if the total was above Rs 2000 and they confirmed that amount, pass acknowledge_high_value=true. Never set either flag unless the preview clearly told them so. Do not ask for a second confirmation after they said yes.
 """
 
+MEMORY = """
+PAST ORDERS (preference memory, most frequent first): {items}.
+10. If the user says "my usual", "the usual", "same as last time" or "order again", take the FIRST item above: call add_to_cart with that dish_id, then preview_order. The server re-checks safety and availability; if it is blocked or the restaurant is closed, say why and offer an alternative from search. If the message is too vague to act on ("I'm hungry", "what should I eat"), make your ONE clarifying question an offer of the usual: "Your usual, <dish> from <restaurant>, or something else?" Never add a past dish unless the user asked for it or accepted your offer.
+"""
+
 YES = re.compile(r"^\s*(yes|y|yep|yeah|yup|sure|ok|okay|confirm|confirmed|go ahead|place( it| the order)?|do it|"
                  r"order it|haan|han|ha|kar do)\b", re.I)
 
@@ -81,7 +86,12 @@ class Session:
 
     def system_prompt(self) -> str:
         p = self.profile
-        return SYSTEM.format(diet=p["diet"], allergens=", ".join(p["allergens"]) or "none", city=p["city"], budget=p["budget"])
+        out = SYSTEM.format(diet=p["diet"], allergens=", ".join(p["allergens"]) or "none", city=p["city"], budget=p["budget"])
+        usual = p.get("usual") or []
+        if usual:                                   # only users with past orders get this block
+            items = "; ".join(f'{u["name"]} (dish_id {u["dish_id"]}) from {u["restaurant"]}, ordered {u["orders"]}x' for u in usual)
+            out += MEMORY.format(items=items)
+        return out
 
 
 async def _llm_step(messages, tools):

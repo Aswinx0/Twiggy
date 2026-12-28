@@ -251,6 +251,8 @@ class ChatBody(BaseModel):
 async def chat(b: ChatBody, authorization: str = Header(default=""), user=Depends(auth_user)):
     token = authorization[7:].strip()
     profile = users_svc.public_profile(user)
+    profile = users_svc.public_profile(user)
+    profile["usual"] = await orders_svc.usual_items(user["id"])      # preference memory (G2)
     sess = SESSIONS.get(user["id"])
     if sess is None:
         sess = SESSIONS[user["id"]] = Session(profile=profile)

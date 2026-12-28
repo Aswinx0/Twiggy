@@ -146,3 +146,14 @@ async def cancel(user, order_id: str | None = None) -> dict:
         return {"ok": False, "reason": f"Order is {status}; it can only be cancelled while PLACED or ACCEPTED."}
     await db.pool.execute("UPDATE orders SET cancelled_at=now() WHERE id=$1 AND cancelled_at IS NULL", o["id"])
     return {"ok": True, "order": await _order_view(str(o["id"]))}
+
+async def usual_items(user_id, limit: int = 3) -> list:
+    """Preference memory (G2): the dishes this user orders most often. Cancelled orders are ignored."""
+    rows = await db.pool.fetch(
+        """SELECT oi.dish_id, oi.name, r.name AS restaurant, count(DISTINCT o.id) AS orders
+           FROM orders o JOIN order_items oi ON oi.order_id = o.id JOIN restaurants r ON r.id = o.restaurant_id
+           WHERE o.user_id = $1 AND o.cancelled_at IS NULL
+           GROUP BY oi.dish_id, oi.name, r.name
+           ORDER BY count(DISTINCT o.id) DESC, max(o.placed_at) DESC LIMIT $2""", user_id, limit)
+    return [{"dish_id": r["dish_id"], "name": safe_text(r["name"]), "restaurant": safe_text(r["restaurant"]),
+             "orders": r["orders"]} for r in rows]

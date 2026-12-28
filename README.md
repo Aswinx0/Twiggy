@@ -43,6 +43,11 @@ A normal order, step by step:
    Totals above Rs 2000, or above the user's budget, also need an explicit acknowledgement flag.
 10. **Tracking**: the order moves PLACED, ACCEPTED, PREPARING, OUT_FOR_DELIVERY, DELIVERED. The page follows it live over SSE
     (`/api/orders/{id}/events`). `cancel_order` works while the order is PLACED or ACCEPTED.
+    
+### Preference memory (G2)
+Genie remembers each user's most-ordered dishes from past (non-cancelled) orders. "My usual" re-orders the top one, and a
+vague message like "I'm hungry" gets the offer "Your usual, X from Y?". The server still checks safety and availability.
+Users with no past orders get exactly the same prompt as before, so the eval numbers are unaffected.
 
 ### Safety is in code, not in the prompt
 
@@ -258,7 +263,6 @@ ordered and the user was asked what to do. This does not prove the Rs 2000 rule;
 - Results vary a little between eval runs because the model is not deterministic.
 - When a dish the user named does not exist, Genie sometimes asks (intent #29) and sometimes substitutes another dish and says
   so in the preview (intent #15). Next fix: never substitute without asking.
-- Not built: group orders, voice, Hinglish handling beyond "haan"/"kar do" confirmations, long-term preference memory.
-
+- Not built: group orders, voice, Hinglish handling beyond "haan"/"kar do" confirmations.
 ## Live preivew
 https://twiggy-genie-mged.onrender.com/ui/

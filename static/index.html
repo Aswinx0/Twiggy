@@ -238,7 +238,13 @@ function renderOrder(o) {
     (cancelled ? `<div class="warn">Order cancelled</div>` : `<div class="steps">` + FLOW.map((s, i) => `<div class="step ${i < idx || (i === idx && s === "DELIVERED") ? "done" : i === idx ? "now" : ""}"><span class="dot"></span>${PRETTY[s]}</div>`).join("") + `</div>` +
       (o.status !== "DELIVERED" ? `<div style="margin-top:8px;font-size:13px;color:var(--mute)">About ${o.minutes_remaining} min left</div>` : ""));
 }
+let lastStatus = null;
+function announce(o) {            // push each status change into the chat itself
+  if (o.status === lastStatus) return; lastStatus = o.status;
+  if (o.status !== "PLACED") addMsg("bot", "📦 " + esc(PRETTY[o.status] || o.status) + (o.status === "DELIVERED" ? " — enjoy your meal!" : ""));
+}
 async function trackOrder(id) {
+  lastStatus = null;
   if (trackAbort) trackAbort.abort(); trackAbort = new AbortController();
   try {
     const res = await fetch(`/api/orders/${id}/events`, { headers: { Authorization: "Bearer " + token }, signal: trackAbort.signal });
@@ -246,7 +252,7 @@ async function trackOrder(id) {
     while (true) {
       const { value, done } = await reader.read(); if (done) break;
       buf += dec.decode(value, { stream: true });
-      let i; while ((i = buf.indexOf("\n\n")) >= 0) { const c = buf.slice(0, i); buf = buf.slice(i + 2); const l = c.split("\n").find((x) => x.startsWith("data: ")); if (l) renderOrder(JSON.parse(l.slice(6))); }
+      let i; while ((i = buf.indexOf("\n\n")) >= 0) { const c = buf.slice(0, i); buf = buf.slice(i + 2); const l = c.split("\n").find((x) => x.startsWith("data: ")); if (l) { const o = JSON.parse(l.slice(6)); renderOrder(o); announce(o); } }
     }
   } catch (e) { /* aborted or network: ignore */ }
 }
